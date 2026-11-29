@@ -1,3 +1,37 @@
-data/
-results/
+# Nextflow / pipeline noise
+.nextflow/
+.nextflow.log*
+logs/
 work/
+.sendmail_tmp.html
+*.sif
+singularity_cache/
+
+# Results (large outputs)
+results/
+results_*/
+results_sf_ctrl_pooled
+
+# Raw FASTQs (never commit)
+data/fastq/
+data/fastq_trimmed/
+*.fastq.gz
+*.fq.gz
+
+# R / analysis artifacts
+*.rds
+*.RData
+.Rhistory
+.Rproj.user/
+
+# OS / editor
+.DS_Store
+*.swp
+*~
+
+# Not-committed ampliseq files
+run_ampliseq.sbatch
+run_ampliseq_sf_ctrl.sbatch
+run_ampliseq_sf_ctrl_pseudo.sbatch
+run_ampliseq_sf_pooled.sbatch
+osc_ampliseq_trial.config
