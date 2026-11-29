@@ -1,0 +1,3 @@
+sample,fastq_1,fastq_2
+Air_Clean_S446_L001,/fs/ess/PAS3493/people/alhamadn.1/FP/data/fastq/Air.Clean_S446_L001_R1_001.fastq.gz,/fs/ess/PAS3493/people/alhamadn.1/FP/data/fastq/Air.Clean_S446_L001_R2_001.fastq.gz
+Air_Cold_S437_L001,/fs/ess/PAS3493/people/alhamadn.1/FP/data/fastq/Air.Cold_S437_L001_R1_001.fastq.gz,/fs/ess/PAS3493/people/alhamadn.1/FP/data/fastq/Air.Cold_S437_L001_R2_001.fastq.gz

@@ -1,0 +1,64 @@
+EUROKARYOTE 18S ANALYSIS - COMPLETE WORKFLOW NOTES
+===================================================
+
+ANALYSIS DATE: $(Nov 30 - 2026)
+Data: Eukaryotic 18S 
+
+PARAMETERS:
+--------------------------------
+
+1. SEQUENCE PROCESSING:
+   - DADA2 denoising with paired-end reads
+   - ACTUAL PARAMETERS: trim-left-f 0, trunc-len-f 150, trim-left-r 0, trunc-len-r 135
+   - Quality: Phred33
+   - Initial ASVs: 3,476
+   - After bacterial filtering: 3,309 ASVs (167 bacteria removed)
+   - Clean reads: ~4.0 million (90-95% retention)
+
+2. CONTAMINATION FILTERING:
+   - 167 bacterial ASVs were removed (confirmed from QIIME2 filtering step) 
+   - Filtering applied: exclude Bacteria using taxa filter-table
+   - Rationale: 18S eukaryotic analysis portion, here, I excluded bacterial sequences
+
+3. TAXONOMIC CLASSIFICATION:
+   - Classifier: PR2 18S retrained (pr2_18S_classifier_retrained.qza)
+   - Database: PR2 (eukaryote-specific)
+   - NOT USED: GreenGenes (gg2-2024.09-full-length-classifier.qza) - for bacteria only
+   - Reason: PR2 is specialized for 18S eukaryotic taxonomy
+
+4. ANALYSIS LEVELS:
+   - ASV (100% similarity): High-resolution amplicon sequence variants
+   - OTU (97% similarity): Traditional operational taxonomic units
+   - Both generated for methodological comparison
+
+5. DIVERSITY ANALYSIS:
+   - Sampling depth: 31,174 sequences per sample (minimum sample depth)
+   - Phylogenetic metrics: Weighted/Unweighted UniFrac
+   - Non-phylogenetic: Bray-Curtis, Jaccard
+   - Alpha diversity: Observed features, Shannon, Faith PD, Evenness
+
+6. METADATA:
+   - Original file: metadata_generated.tsv (contained information on 17 samples, rest created for code flow) 
+   - Cleaned file: metadata_clean_fixed.tsv (special characters removed)
+
+KEY FINDINGS:
+-------------
+- We are done with eukaryotic community profiling
+- Low bacterial contamination (0.17%) removed
+- Good read retention after quality filtering (90-95%)
+- Both ASV and OTU approaches were implemented for comparison
+
+REPRODUCIBILITY NOTES:
+----------------------
+- All parameters documented in this file
+- Classifier choice (PR2 for eukaryotes) 
+- Truncation lengths used (f150/r135) documented
+- ASVs: 3,476 initial Then; 3,309 after bacteria removal
+- OTUs: 2,088
+
+NOTES:
+-------------
+- Uploaded ALL files in results/alhamadn
+- Data for both ASV and OTU datasets
+- Including the cleaned metadata 
+
