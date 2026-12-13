@@ -39,7 +39,7 @@ module load nextflow/26.10.2
 [[ -s "$SAMPLESHEET_RAW" ]] || { echo "Missing samplesheet: $SAMPLESHEET_RAW" >&2; exit 1; }
 [[ -s "$CUTADAPT_IMG" ]] || { echo "Missing Cutadapt Singularity image: $CUTADAPT_IMG" >&2; exit 1; }
 
-CUTADAPT_CMD="singularity exec --bind \$PWD $CUTADAPT_IMG cutadapt"
+CUTADAPT_CMD="singularity exec --bind ${PWD} ${CUTADAPT_IMG} cutadapt"
 
 echo "sample,fastq_1,fastq_2" > "$TRIMMED_SHEET"
 
