@@ -35,3 +35,6 @@ run_ampliseq_sf_ctrl.sbatch
 run_ampliseq_sf_ctrl_pseudo.sbatch
 run_ampliseq_sf_pooled.sbatch
 osc_ampliseq_trial.config
+
+# Archived trial scripts & old outputs
+archive/
