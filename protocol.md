@@ -10,6 +10,7 @@ Raw data and inputs live under `/fs/ess/PAS3493/people/alhamadn.1/FP/data/` (`fa
 
 ```bash
 ln -s /fs/ess/PAS3493/people/alhamadn.1/FP/data/fastq data/fastq
+ln -s /fs/scratch/PAS1212/singularity_cache singularity_cache
 module load nextflow/26.10.2
 ```
 
@@ -24,10 +25,9 @@ sbatch scripts/01_run_cutadapt_ampliseq.sbatch
 
 ## Step 2: downstream analysis: Contaminant filtering, rarefaction, and plots in R
 
-`R/02_decontam_explore.R` removes organelles and the two Komagataella ASVs, drops biological samples below 2,624 reads (D0_25_A_S431_L001 kept), runs sequential prevalence `decontam` (0.10) on field then lab blanks, rarefies biological samples to `2,624` reads, and makes the diversity, PCoA + PERMANOVA, barplot, and heatmap figures (requires `phyloseq, readxl, ggplot2, dplyr, tidyr, vegan, ggrepel, RColorBrewer, patchwork, decontam, and Biostrings`).
+`R/02_decontam_explore.R` removes organelles and the two Komagataella ASVs, drops biological samples below 2,624 reads (D0_25_A_S431_L001 kept), runs sequential prevalence `decontam` (0.10) on field then lab blanks, rarefies biological samples to `2,624` reads, and makes the figures: diversity, PCoA + PERMANOVA, barplot, and heatmap that test environmental variables vs. top 15 taxa (requires `phyloseq, readxl, ggplot2, dplyr, tidyr, vegan, ggrepel, RColorBrewer, patchwork, decontam, and Biostrings`).
 
 ``` bash
 module load R/4.4.0
 Rscript R/02_decontam_explore.R
 ```
-

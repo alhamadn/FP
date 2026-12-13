@@ -41,11 +41,11 @@ TARGET_RAREFY_DEPTH <- 2624
 DROP_BELOW_TARGET   <- TRUE
 
 # Input files in working directory (or adjust paths at top if needed)
-asv_path   <- "ASV_table.tsv"
-tax_path   <- "ASV_tax_species.pr2.tsv"
-fasta_path <- "ASV_seqs.fasta"
-stats_path <- "DADA2_stats.tsv"
-meta_path  <- "quelccaya_metadata.xlsx"
+asv_path   <- "results_sf_ctrl_38_revcomp_t0/dada2/ASV_table.tsv"
+tax_path   <- "results_sf_ctrl_38_revcomp_t0/dada2/ASV_tax_species.pr2.tsv"
+fasta_path <- "results_sf_ctrl_38_revcomp_t0/dada2/ASV_seqs.fasta"
+stats_path <- "results_sf_ctrl_38_revcomp_t0/dada2/DADA2_stats.tsv"
+meta_path  <- "data/quelccaya_metadata.xlsx"
 
 norm_id <- function(x) gsub("\\.", "_", trimws(as.character(x)))
 
@@ -655,33 +655,93 @@ p_bar_bio <- ggplot(df_bar, aes(x = Sample, y = RelAbund, fill = Taxon_clean)) +
   guides(fill = guide_legend(ncol = 4, byrow = TRUE)) +
   facet_grid(~ Type_short, scales = "free_x", space = "free")
 
-# ---- FIGURE 5: UPDATED HEATMAP ON CLEANED, RAREFIED BIOLOGICAL DATA ----
-df_hm <- df_sample_taxon %>%
-  filter(Taxon_raw %in% top_taxa_vec) %>%
-  left_join(meta_b_df[, c("Sample", "Type", "ID_short", "depth_num")], by = "Sample") %>%
-  mutate(
-    Type_short = factor(type_abbr[as.character(Type)], levels = c("SNP", "SHC")),
-    Sample = factor(Sample, levels = sample_ord),
-    Taxon_raw = factor(Taxon_raw, levels = rev(top_taxa_vec)),
-    RelAbund_pct = RelAbund * 100
-  )
+# ---- FIGURE 5: TAXA VS ENVIRONMENTAL VARIABLES CORRELATION HEATMAP ----
+hm_env_candidates <- c(
+  "Depth_m", "Dust_per_ml_", "SO42.", "NO3.", "NH4.",
+  "Cl.", "Na.", "K.", "Mg2.", "Ca2.", "BC", "MSA",
+  "geochem_f_ueqL", "geochem_msa_ueqL", "geochem_cl_ueqL",
+  "geochem_no3_ueqL", "geochem_so4_ueqL", "geochem_na_ueqL",
+  "geochem_nh4_ueqL", "geochem_k_ueqL", "geochem_mg_ueqL",
+  "geochem_ca_ueqL", "geochem_h_ueqL", "geochem_log_na_mg",
+  "Age_years", "DNA_concentation__ngul_"
+)
+hm_env_cols <- intersect(hm_env_candidates, colnames(meta_b_df))
+hm_env_cols <- hm_env_cols[vapply(meta_b_df[, hm_env_cols, drop = FALSE], function(col) {
+  is.numeric(col) && sum(!is.na(col)) >= 3 && sd(col, na.rm = TRUE) > 0
+}, logical(1))]
 
-p_heatmap_bio <- ggplot(df_hm, aes(x = Sample, y = Taxon_raw, fill = RelAbund_pct)) +
-  geom_tile(color = "grey88", linewidth = 0.25) +
-  scale_x_discrete(labels = function(x) unname(label_lookup[x])) +
-  scale_fill_viridis_c(name = "Rel. Abund. (%)", trans = "sqrt", option = "C") +
-  facet_grid(~ Type_short, scales = "free_x", space = "free") +
+stopifnot(length(hm_env_cols) > 0)
+
+hm_taxa_levels <- top_taxa_vec[seq_len(min(TOP_N_TAXA, length(top_taxa_vec)))]
+otu_hm_wide <- df_sample_taxon %>%
+  filter(Taxon_raw %in% hm_taxa_levels) %>%
+  select(Sample, Taxon_raw, RelAbund) %>%
+  tidyr::pivot_wider(names_from = Taxon_raw, values_from = RelAbund, values_fill = 0)
+
+common_hm_samples <- intersect(meta_b_df$Sample, otu_hm_wide$Sample)
+otu_hm_mat <- as.matrix(otu_hm_wide[match(common_hm_samples, otu_hm_wide$Sample), hm_taxa_levels, drop = FALSE])
+rownames(otu_hm_mat) <- common_hm_samples
+
+env_hm_mat <- as.matrix(meta_b_df[match(common_hm_samples, meta_b_df$Sample), hm_env_cols, drop = FALSE])
+rownames(env_hm_mat) <- common_hm_samples
+mode(env_hm_mat) <- "numeric"
+
+cor_rows <- list()
+for (tx in colnames(otu_hm_mat)) {
+  for (ev in colnames(env_hm_mat)) {
+    ok <- complete.cases(otu_hm_mat[, tx], env_hm_mat[, ev])
+    if (sum(ok) >= 3 && sd(otu_hm_mat[ok, tx]) > 0 && sd(env_hm_mat[ok, ev]) > 0) {
+      ct <- suppressWarnings(cor.test(otu_hm_mat[ok, tx], env_hm_mat[ok, ev],
+                                      method = "spearman", exact = FALSE))
+      rho_val <- unname(ct$estimate)
+      p_val <- ct$p.value
+    } else {
+      rho_val <- NA_real_
+      p_val <- NA_real_
+    }
+    cor_rows[[length(cor_rows) + 1]] <- data.frame(
+      Taxon = tx,
+      Variable = ev,
+      Correlation = rho_val,
+      Pvalue = p_val,
+      stringsAsFactors = FALSE
+    )
+  }
+}
+
+cor_df_hm <- dplyr::bind_rows(cor_rows)
+cor_df_hm$P_adj <- ifelse(is.na(cor_df_hm$Pvalue), NA_real_,
+                          p.adjust(cor_df_hm$Pvalue, method = "fdr"))
+cor_df_hm$Sig <- dplyr::case_when(
+  is.na(cor_df_hm$P_adj) ~ "",
+  cor_df_hm$P_adj < 0.001 ~ "***",
+  cor_df_hm$P_adj < 0.01  ~ "**",
+  cor_df_hm$P_adj < 0.05  ~ "*",
+  TRUE ~ ""
+)
+cor_df_hm$Taxon <- factor(cor_df_hm$Taxon, levels = rev(hm_taxa_levels))
+cor_df_hm$Variable <- factor(cor_df_hm$Variable, levels = hm_env_cols)
+
+p_heatmap_bio <- ggplot(cor_df_hm, aes(x = Variable, y = Taxon, fill = Correlation)) +
+  geom_tile(color = "white", linewidth = 0.2) +
+  scale_fill_gradient2(
+    low = "#2166AC", mid = "#F7F7F7", high = "#B2182B",
+    midpoint = 0, limits = c(-1, 1), na.value = "grey85",
+    name = "rho"
+  ) +
+  geom_text(aes(label = Sig), size = 3.5, color = "black", vjust = 0.5, na.rm = TRUE) +
   labs(
-    title = paste0(TAX_LEVEL, "-level heatmap (Top ", TOP_N_TAXA, ", cleaned & rarefied)"),
-    subtitle = paste0("Organelles & Komagataella removed | decontam thr = ", DECONTAM_THRESHOLD,
-                      " | Rarefied to ", format(MIN_BIO_DEPTH, big.mark = ","), " reads"),
-    x = "",
-    y = TAX_LEVEL
+    title = paste("Correlation with", TAX_LEVEL, "-level taxa"),
+    x = "Environmental variable",
+    y = paste("Top", length(hm_taxa_levels), TAX_LEVEL)
   ) +
   theme_pub() +
   theme(
-    axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5, size = 7),
-    axis.text.y = element_text(size = 7.5, face = "italic")
+    axis.text.x = element_text(angle = 45, hjust = 1, size = 9),
+    axis.text.y = element_text(size = 8, face = "italic"),
+    legend.position = "bottom",
+    legend.key.width = unit(1.2, "cm"),
+    plot.title = element_text(hjust = 0.5)
   )
 
 print(p_rare)
