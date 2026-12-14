@@ -23,13 +23,15 @@ WORK_DIR="${WORK_DIR:-work_sf_ctrl_38_revcomp_t0}"
 OUT_DIR="results_sf_ctrl_38_revcomp_t0"
 AMPLISEQ_VERSION="3.1.0"
 RUN_NAME="ampliseq_sf_ctrl_38_revcomp_t0_v3"
+# Cutadapt settings: remove 3' reverse-complement primer read-through in short 18S V9 amplicons and drop short/empty read pairs
 CUTADAPT_THREADS=4
 MIN_READ_LEN=50
 FWD_3P_TRIM="GTAGGTGAACCTGCAGAAGGATCA"
 REV_3P_TRIM="GACGGGCGGTGTGTAC"
 CUTADAPT_IMG="${CUTADAPT_IMG:-singularity_cache/depot.galaxyproject.org-singularity-cutadapt-5.2--py311haab0aaa_0.img}"
 
-# Ensure submission is run from the project root directory
+# Ensure submission is run from the project root directory so relative paths and singularity_cache resolve reliably
+# Reset previous run directories so stale trimmed FASTQs or Nextflow caches do not contaminate a fresh run
 mkdir -p "$TRIMMED_DIR" "$LOG_DIR"
 rm -rf "${TRIMMED_DIR:?}"/* "$TRIMMED_SHEET" "$WORK_DIR" "$OUT_DIR"
 
@@ -43,7 +45,7 @@ CUTADAPT_CMD="singularity exec --bind ${PWD} ${CUTADAPT_IMG} cutadapt"
 
 echo "sample,fastq_1,fastq_2" > "$TRIMMED_SHEET"
 
-# Trim 3' primer/adapter read-through per sample while preserving sample sheet order
+# Trim 3' primer/adapter read-through per sample while preserving sample sheet order (prevents artificial primer tails from inflating DADA2 error rates)
 tail -n +2 "$SAMPLESHEET_RAW" | tr -d '\r' | while IFS=$'\t' read -r sample r1 r2; do
     [[ -n "$sample" ]] || continue
     [[ -s "$r1" ]] || { echo "Missing R1 for $sample: $r1" >&2; exit 1; }
@@ -65,10 +67,11 @@ tail -n +2 "$SAMPLESHEET_RAW" | tr -d '\r' | while IFS=$'\t' read -r sample r1 r
     printf '%s,%s,%s\n' "$sample" "$out1" "$out2" >> "$TRIMMED_SHEET"
 done
 
-# Verify header + 38 samples = 39 lines
+# Verify header + 38 samples = 39 lines so Nextflow fails fast if any sample was skipped during trimming
 test "$(wc -l < "$TRIMMED_SHEET")" -eq 39
 
-# Run nf-core/ampliseq on pre-trimmed reads using PR2 taxonomy
+# Run nf-core/ampliseq on pre-trimmed reads using PR2 taxonomy:
+# --skip_cutadapt avoids trimming a second time; --sample_inference pseudo pools low-biomass samples; --trunclenf/r 0 avoids over-truncating short V9 reads
 nextflow run nf-core/ampliseq \
   -r "$AMPLISEQ_VERSION" \
   -profile singularity \
